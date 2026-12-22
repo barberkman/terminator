@@ -11,6 +11,7 @@ import { webUrl, webUrlRe } from '../../shared/url'
 import type { ProjectRef } from '../menus'
 import { useStore } from '../state/store'
 import * as editors from '../editor/registry'
+import { toTreePath } from '../editor/paths'
 import { openAttachment } from '../attach'
 import { chipPath, chipRe } from './image-chips'
 import { isPdfPath, openPdf } from '../pdf/open'
@@ -563,8 +564,12 @@ export async function openInPane(sessionId: string, token: string, line?: number
   if (!target) return
   // Works on a pane that hasn't mounted yet: the file read resolves its root in main
   // from the session id, and the editor store makes a session's state on first touch.
-  await editors.openFile(target.id, path, baseName(path))
-  if (line) editors.revealLine(target.id, path, line)
+  //
+  // The path is main's, with the platform's separators; the tab is the one the pane's
+  // own tree would open for that file, so it is spelled the tree's way.
+  const tab = toTreePath(hostFolder(target), path)
+  await editors.openFile(target.id, tab, baseName(path))
+  if (line) editors.revealLine(target.id, tab, line)
 }
 
 /**

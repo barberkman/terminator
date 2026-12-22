@@ -74,6 +74,36 @@ function selfContained(entry: string): Plugin {
   }
 }
 
+// What the built window may load: its own files, and nothing from anywhere else.
+// The page shows text that came out of transcripts and terminals, and this is the
+// backstop under the care taken with it — whatever that text turns into, it can't
+// make the window fetch a script, a picture or a URL from a server. No `default-src`
+// on purpose: browser panes are <webview> guests, and this is about the page around
+// them. 'wasm-unsafe-eval' is pdf.js's image decoders; inline styles are React's and
+// CodeMirror's; data: and blob: are thumbnails, PDF pages and fonts made in the page.
+const CSP = [
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data: blob:",
+  "connect-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
+/** Builds only: the dev server's hot reload runs on inline script and a websocket. */
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'terminator-csp',
+    apply: 'build',
+    transformIndexHtml: () => [
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' },
+    ],
+  }
+}
+
 // Main + preload are bundled to CommonJS (no "type":"module" in package.json).
 // externalizeDepsPlugin keeps `dependencies` (notably the native @lydell/node-pty)
 // out of the bundle so they load from node_modules at runtime. Main's build also
@@ -101,6 +131,6 @@ export default defineConfig({
     build: {
       rollupOptions: { input: { index: resolve(__dirname, 'src/renderer/index.html') } },
     },
-    plugins: [react(), pdfjsAssets()],
+    plugins: [react(), pdfjsAssets(), contentSecurityPolicy()],
   },
 })

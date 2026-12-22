@@ -221,7 +221,12 @@ export function PaneHeader({
   // it in the header. Claude only re-runs its statusLine (our metrics source) after
   // an assistant message, not after these slash commands, so without this the header
   // value would stay stale until the next turn. The next statusLine report corrects it.
+  //
+  // Only into an idle session, as `terminator model` does it (scripting.ts): this is
+  // typing and Enter, and a permission dialog would read that Enter as its answer.
+  const canPick = session.alive && session.status === 'idle'
   const pickMetric = (kind: 'model' | 'effort', opt: string) => {
+    if (!canPick) return
     window.terminator.writePty(session.id, `/${kind} ${opt}\r`)
     const store = useStore.getState()
     const cur = store.sessions[session.id]
@@ -352,7 +357,7 @@ export function PaneHeader({
                 value={m?.model ?? '—'}
                 options={MODEL_OPTIONS}
                 isActive={(opt) => !!m?.model && m.model.toLowerCase().includes(opt)}
-                disabled={!session.alive}
+                disabled={!canPick}
                 onPick={(opt) => pickMetric('model', opt)}
                 prefix={<span style={{ ...dotStyle('idle', 6), background: C.accent, animation: undefined }} />}
               />
@@ -362,7 +367,7 @@ export function PaneHeader({
                 value={m?.effort ?? '—'}
                 options={EFFORT_LEVELS}
                 isActive={(opt) => m?.effort?.toLowerCase() === opt}
-                disabled={!session.alive}
+                disabled={!canPick}
                 onPick={(opt) => pickMetric('effort', opt)}
               />
             </Metric>

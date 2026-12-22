@@ -78,6 +78,7 @@ const api: TerminatorApi = {
   fsWatch: (sessionId, path) => ipcRenderer.send(Channels.fsWatch, { sessionId, path }),
   fsUnwatch: (sessionId, path) => ipcRenderer.send(Channels.fsUnwatch, { sessionId, path }),
   onFsChanged: (cb: (c: FsChange) => void) => on(Channels.fsChanged, cb),
+  setDirtyTabs: (count: number) => ipcRenderer.send(Channels.editorDirty, count),
 
   onPromptEdit: (cb: (e: PromptEdit) => void) => on(Channels.promptEdit, cb),
   onPromptEditEnded: (cb: (file: string) => void) => on(Channels.promptEditEnded, cb),
@@ -97,6 +98,7 @@ const api: TerminatorApi = {
   pickFile: (opts?: string | PickFileOptions) => ipcRenderer.invoke(Channels.pickFile, opts),
   getSettings: () => ipcRenderer.invoke(Channels.settingsGet),
   updateSettings: (patch: Partial<Settings>) => ipcRenderer.invoke(Channels.settingsUpdate, patch),
+  onSettingsUpdated: (cb: (s: Settings) => void) => on(Channels.settingsUpdated, cb),
   getGlobalShortcutStatus: () => ipcRenderer.invoke(Channels.globalShortcutStatus),
   getCustomThemes: () => ipcRenderer.invoke(Channels.themesGet),
   saveCustomThemes: (list: CustomTheme[]) => ipcRenderer.invoke(Channels.themesSave, list),

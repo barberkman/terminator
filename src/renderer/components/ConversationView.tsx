@@ -865,7 +865,7 @@ function Empty({ text, sub }: { text: string; sub: string }): React.JSX.Element 
  * mounted underneath, unresized and still receiving output, so switching back is
  * instant and the session never notices.
  */
-export function ConversationView({ session }: { session: Session }): React.JSX.Element {
+export function ConversationView({ session, active }: { session: Session; active: boolean }): React.JSX.Element {
   const [items, setItems] = useState<ConversationItem[]>([])
   const [outputs, setOutputs] = useState<Record<string, ToolOutput>>({})
   const [exists, setExists] = useState(true)
@@ -995,14 +995,24 @@ export function ConversationView({ session }: { session: Session }): React.JSX.E
   // you can't see would be worse than the wrapped selections this replaces. The
   // composer takes it rather than the scroller now — and the scroller stays as
   // the fallback, so the keyboard is never left on the terminal under the view.
-  useEffect(() => {
+  const takeFocus = (): void => {
     const el = composer.current ?? scroller.current
     el?.focus({ preventScroll: true })
     if (el instanceof HTMLTextAreaElement) {
       // Resume a restored draft at its end rather than in front of it.
       el.selectionStart = el.selectionEnd = el.value.length
     }
-  }, [sessionId])
+  }
+  useEffect(takeFocus, [sessionId])
+
+  // And again when this pane becomes the focused one with the view already up — a
+  // switch by Alt+digit, say. The terminal underneath declines the keyboard while it
+  // is covered (term/registry.ts `focus`), so it has to be taken here. A click that
+  // focused the pane still lands where it was aimed: the browser moves focus for
+  // the click after this has run. Not for a session a script put on screen.
+  useEffect(() => {
+    if (active && !useStore.getState().quiet[sessionId]) takeFocus()
+  }, [active])
 
   // Relaunching from the composer is a deliberate act in this surface, so the
   // caret comes back when the session is up. Deliberately not a general "focus

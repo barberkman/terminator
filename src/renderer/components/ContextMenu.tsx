@@ -195,15 +195,21 @@ export function MenuPanel({
     return () => document.removeEventListener('keydown', onKey, true)
   }, [nodes, active, openSub, isRoot, onClose, onCloseAll])
 
-  // A fixed-position menu must not float free of the row it belongs to.
+  // A fixed-position menu must not float free of the row it belongs to. The wheel,
+  // not `scroll`: that fires for every scroller in the window, a conversation
+  // following its session among them, and would close a menu you hadn't touched.
+  // Turning the wheel over the menu itself scrolls the menu.
   useEffect(() => {
     if (!isRoot) return
     const bye = () => onCloseAll()
+    const onWheel = (e: WheelEvent) => {
+      if (!ref.current?.contains(e.target as Node)) bye()
+    }
     window.addEventListener('resize', bye)
-    document.addEventListener('scroll', bye, true)
+    document.addEventListener('wheel', onWheel, { capture: true, passive: true })
     return () => {
       window.removeEventListener('resize', bye)
-      document.removeEventListener('scroll', bye, true)
+      document.removeEventListener('wheel', onWheel, true)
     }
   }, [isRoot, onCloseAll])
 
@@ -227,7 +233,13 @@ export function MenuPanel({
       if (e.button !== 2) {
         e.preventDefault()
         e.stopPropagation()
+        // The click this press ends in comes after the menu has gone — closing it
+        // runs this effect's cleanup — so the swallow can't be the cleanup's to take
+        // away. It goes on the release instead, a tick later: after that click if
+        // there was one, and so that it never waits around for the next.
         document.addEventListener('click', swallowClick, true)
+        const release = () => window.setTimeout(() => document.removeEventListener('click', swallowClick, true), 0)
+        document.addEventListener('mouseup', release, { capture: true, once: true })
       }
     }
     const timer = window.setTimeout(() => {
@@ -236,7 +248,6 @@ export function MenuPanel({
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('mousedown', onDown, true)
-      document.removeEventListener('click', swallowClick, true)
     }
   }, [isRoot, onCloseAll])
 

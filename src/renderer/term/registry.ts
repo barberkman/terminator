@@ -120,7 +120,7 @@ function wireGlobalStreams(): void {
     if (!e) return
     e.term.reset()
     if (e.host.parentElement && e.host.parentElement !== holder) {
-      requestAnimationFrame(() => e.term.focus())
+      requestAnimationFrame(() => focus(id))
     }
   })
 }
@@ -303,6 +303,10 @@ export function refit(id: string): { cols: number; rows: number } {
 }
 
 export function focus(id: string): void {
+  // Under the conversation view the terminal is covered, and the keyboard is the
+  // composer's (ConversationView): typing here would go to a program you can't see,
+  // and a permission dialog on it would take a digit or Enter as its answer.
+  if (useStore.getState().transcripts[id]) return
   entries.get(id)?.term.focus()
 }
 

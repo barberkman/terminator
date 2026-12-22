@@ -93,10 +93,16 @@ export function PaneDividers({
             onMouseDown={(e) => {
               if (e.button !== 0) return // a right-click on a seam belongs to nobody
               e.preventDefault()
+              // The second press of a double-click evens the split out. Read off the
+              // press, because `dblclick` never comes: each press raises the sheet
+              // below, the release lands on that, and a click needs both on one element.
+              if (e.detail === 2) {
+                resetSplit(d.path)
+                return
+              }
               live.current = d
               setActiveKey(keyOf(d))
             }}
-            onDoubleClick={() => resetSplit(d.path)}
             title="Drag to resize · double-click to even out"
             style={{
               position: 'absolute',

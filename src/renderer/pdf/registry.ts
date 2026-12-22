@@ -33,6 +33,7 @@ interface Entry {
   finder?: PDFFindController
   viewer?: PDFViewer
   doc?: PDFDocumentProxy
+  /** A load still in flight. Unset once it lands: `doc` then holds its own task. */
   task?: PDFDocumentLoadingTask
   /** Bumped by every load, so a slow one finishing late can tell it was overtaken. */
   seq: number
@@ -239,6 +240,10 @@ async function load(e: Entry): Promise<void> {
   if (!(await ensureViewer(e)) || stale()) return
   const { lib, worker } = e.pdf!
 
+  // Only a load still in flight is called off here. The document on screen is let go
+  // of once its replacement has opened (`destroyDoc(prev)` below) and not before: a
+  // rebuild caught half-written fails to parse, and the pages being read must still
+  // be there to turn.
   void e.task?.destroy()
   const task = lib.getDocument({ data: res.data, worker, ...ASSET_URLS })
   e.task = task
@@ -255,6 +260,8 @@ async function load(e: Entry): Promise<void> {
   try {
     doc = await task.promise
   } catch (err) {
+    if (e.task === task) e.task = undefined
+    void task.destroy().catch(() => {})
     if (stale()) return
     // A half-written file during a rebuild reads as a broken PDF; the next write's
     // reload sorts it out, so a document already on screen stays there.
@@ -267,6 +274,9 @@ async function load(e: Entry): Promise<void> {
     void destroyDoc(doc)
     return
   }
+  // Landed: from here the task is the document's own (`doc.loadingTask`), not a load
+  // the next one may call off.
+  e.task = undefined
   e.password = undefined
   const prev = e.doc
   // A reload lands where the reader was; a first load on the saved page, if any.

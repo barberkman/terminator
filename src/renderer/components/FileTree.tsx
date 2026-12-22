@@ -4,15 +4,9 @@ import { useEditorStore } from '../editor/editorStore'
 import * as editor from '../editor/registry'
 import { useStore } from '../state/store'
 import { isPdfPath, openPdf } from '../pdf/open'
+import { joinPath } from '../editor/paths'
 
-/**
- * Join a directory and a child name with a POSIX separator (the app targets Linux).
- * Also how Quick Open builds a file's path, so a file it opens is the same tab the
- * tree's click would be.
- */
-export function joinPath(dir: string, name: string): string {
-  return dir.endsWith('/') ? dir + name : `${dir}/${name}`
-}
+export { joinPath }
 
 function Row({
   depth,

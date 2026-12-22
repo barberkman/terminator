@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { UI_BASE_FONT_SIZE, UI_BASE_ICON_SCALE } from '../shared/types'
-import { buildGroups, shortcutSlots, sidebarNeighbour, useStore } from './state/store'
+import { buildGroups, modalOpen, shortcutSlots, sidebarNeighbour, useStore } from './state/store'
 import * as registry from './term/registry'
 import { Sidebar } from './components/Sidebar'
 import { PaneGrid } from './components/PaneGrid'
@@ -148,7 +148,7 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     const switchByCode = (code: string, fromGuest = false): boolean => {
       const st = useStore.getState()
-      if (st.showNew || st.showSettings || st.themeEditorFor || st.branchFor || st.relaunchOffer || st.contextMenu) return false // don't switch underneath a modal
+      if (modalOpen()) return false // don't switch underneath a modal
       const groups = buildGroups(st.order, st.sessions)
       const digit = /^Digit([1-9])$/.exec(code)
       const target = digit
@@ -230,6 +230,10 @@ export function App(): React.JSX.Element {
       if (st.showNew || st.showSettings || st.themeEditorFor || st.confirm || st.branchFor || st.relaunchOffer || st.contextMenu) return // don't toggle underneath another modal
       e.preventDefault()
       e.stopPropagation()
+      // Opened from a terminal: the overlay takes no focus of its own, so the
+      // keyboard — Esc included — would stay with the program behind it.
+      const active = document.activeElement as HTMLElement | null
+      if (!st.showNotes && active?.closest('.xterm')) active.blur()
       st.setShowNotes(!st.showNotes)
     }
     window.addEventListener('keydown', onNotesKey, true)

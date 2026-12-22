@@ -77,6 +77,8 @@ export const Channels = {
   fsWatch: 'fs:watch',
   fsUnwatch: 'fs:unwatch',
   fsChanged: 'fs:changed',
+  // renderer -> main: how many Editor tabs hold unsaved edits, so quitting can ask first
+  editorDirty: 'editor:dirty',
 
   // a PDF pane's way out: its document in the OS's own viewer
   pdfOpenOutside: 'pdf:openOutside',
@@ -90,6 +92,8 @@ export const Channels = {
   pickFile: 'dialog:pickFile',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
+  // main -> renderer: settings main changed on its own (a project it remembered)
+  settingsUpdated: 'settings:updated',
 
   // the user's own themes (themes.json, kept apart from settings.json)
   themesGet: 'themes:get',

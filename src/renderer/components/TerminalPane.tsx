@@ -230,7 +230,7 @@ export function TerminalPane({
             because this pane is keyed by position: another session landing here
             is another conversation, and leaving this one is what saves your
             place in it (ConversationView). */}
-        {session.kind === 'claude' && showTranscript && <ConversationView key={session.id} session={session} />}
+        {session.kind === 'claude' && showTranscript && <ConversationView key={session.id} session={session} active={focused} />}
       </div>
     </div>
   )

@@ -74,7 +74,9 @@ export function finishEdit(file: string): void {
 export async function sendBack(file: string): Promise<void> {
   const e = usePromptEdits.getState().edits[file]
   if (!e) return
-  await editors.saveTab(e.editorSessionId, file)
+  // A refused save keeps the tab, and the session waiting on it: the tab says why,
+  // and closing it now would hand back the prompt as it was, the edit lost.
+  if (!(await editors.saveTab(e.editorSessionId, file))) return
   // closeTab fires the gone-hook set in `open`, which is what calls finishEdit.
   editors.closeTab(e.editorSessionId, file)
 }

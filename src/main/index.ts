@@ -27,6 +27,14 @@ import { applyScripting, stopControlServer } from './control-server'
 import { setScriptingWindow, wireScripting } from './scripting'
 import { startShellEnv } from './shell-env'
 import { macMenu } from './mac-menu'
+import { mayDiscardEdits } from './unsaved'
+
+// One Terminator per profile. Two would each hold the session list and the settings
+// in memory and write them over each other's, and could each resume the same
+// conversation. Packaged builds only: a development build is meant to run beside the
+// installed app (control-server.ts leaves the other's control.json alone for that).
+const firstInstance = !app.isPackaged || app.requestSingleInstanceLock()
+if (!firstInstance) app.quit()
 
 // macOS: read the login shell's PATH in the background while the app starts up.
 startShellEnv()
@@ -136,13 +144,27 @@ function createWindow(): void {
         w.setFullScreen(false)
       } else w.hide()
     })
+  } else {
+    // Elsewhere closing the window quits, and takes unsaved Editor tabs with it.
+    win.on('close', (e) => {
+      if (!mayDiscardEdits(win)) e.preventDefault()
+    })
   }
   // The last word for a Claude session still blocked on a Ctrl+G tab, should the
   // window go without `before-quit` having run.
   win.on('closed', finishAllEdits)
 }
 
+// A second launch brings the one already running to the front instead.
+app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+})
+
 app.whenReady().then(async () => {
+  if (!firstInstance) return
   await startReportServer()
   // Before any window exists, so no page can render ahead of its guards.
   configureBrowserSession()
@@ -189,7 +211,12 @@ app.on('window-all-closed', () => {
 })
 
 // Make sure no shell/claude PTYs are orphaned when the app quits.
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
+  // Asked before anything is torn down: saying no has to leave the app as it was.
+  if (!mayDiscardEdits(win)) {
+    e.preventDefault()
+    return
+  }
   quitting = true
   // Surviving the restart is the whole point of the usage snapshot, so its debounced
   // save gets written out rather than dropped.

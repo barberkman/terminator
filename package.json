@@ -10,6 +10,7 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
     "test:scripting": "node test/scripting/e2e.js",
     "test:mac": "node test/mac/e2e.js",
     "dist": "electron-vite build && electron-builder",
@@ -107,6 +108,7 @@
     "react-dom": "^19.2.0",
     "typescript": "^5.9.0",
     "vite": "^7.3.6",
+    "vitest": "^5.1.2",
     "zustand": "^5.0.14"
   },
   "overrides": {

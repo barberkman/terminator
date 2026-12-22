@@ -30,6 +30,38 @@ export const STATUS_LABELS: Record<SessionStatus, string> = {
 }
 
 /**
+ * `order` with `block` — a session and the branches under it — moved to sit just
+ * before `targetId`, inside their own group.
+ *
+ * Only the places the group's sessions already hold are rewritten. A group is
+ * drawn where its first session falls in `order` (`buildGroups`), and the sessions
+ * of several groups are interleaved there in the order they were made — so lifting
+ * the block out and splicing it in at the target would carry the group's first
+ * place off with it, and the whole group would jump down the sidebar.
+ *
+ * `order` itself, unchanged, when the target isn't a session of that group.
+ */
+export function reorderInGroup(
+  order: string[],
+  sessions: Record<string, Session>,
+  block: string[],
+  targetId: string,
+): string[] {
+  const target = sessions[targetId]
+  if (!target || block.includes(targetId)) return order
+  const key = groupKey(target)
+  const slots = order.flatMap((id, i) => (sessions[id] && groupKey(sessions[id]) === key ? [i] : []))
+  const rest = slots.map((i) => order[i]).filter((id) => !block.includes(id))
+  const at = rest.indexOf(targetId)
+  const members = [...rest.slice(0, at), ...block, ...rest.slice(at)]
+  // The block was all in the group, or this isn't a move within it.
+  if (at < 0 || members.length !== slots.length) return order
+  const next = [...order]
+  slots.forEach((slot, i) => (next[slot] = members[i]))
+  return next
+}
+
+/**
  * Sessions grouped by project, preserving creation order. Takes the stable
  * `order` and `sessions` slices so callers can wrap it in useMemo — returning a
  * fresh array straight from a zustand selector would loop useSyncExternalStore.

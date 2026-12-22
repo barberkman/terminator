@@ -1442,7 +1442,7 @@ export function Sidebar(): React.JSX.Element {
           </div>
         )}
         {groups.map((g) => (
-          <Group key={g.name} group={g} slots={slots} altHeld={altHeld} />
+          <Group key={g.key} group={g} slots={slots} altHeld={altHeld} />
         ))}
       </div>
     </div>

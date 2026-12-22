@@ -6,7 +6,7 @@ import type { DirEntry } from '../../shared/types'
 // live in the module registry (registry.ts), never here — this store only holds
 // what React needs to render (so the store stays plain + serializable).
 
-export type TabStatus = 'ok' | 'missing' | 'binary' | 'tooLarge'
+export type TabStatus = 'ok' | 'missing' | 'binary' | 'tooLarge' | 'encoding'
 
 export interface Tab {
   /** Absolute path — the tab's identity. */
@@ -17,6 +17,8 @@ export interface Tab {
   dirty: boolean
   /** Changed on disk while it had unsaved edits (non-destructive reload prompt). */
   changedOnDisk: boolean
+  /** Why the last save was refused; unset once one goes through. */
+  saveError?: string
   status: TabStatus
   /**
    * A preview tab: what a single click in the file tree opens. It is temporary —

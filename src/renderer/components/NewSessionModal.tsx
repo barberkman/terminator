@@ -335,6 +335,10 @@ export function NewSessionModal(): React.JSX.Element | null {
             <Label>PROJECT FOLDER</Label>
             <div style={{ display: 'flex', gap: 8, marginBottom: recents.length ? 9 : 0 }}>
               <input
+                // The dialog takes the keyboard as it opens — or what you type next,
+                // Enter included, goes to whatever had it: a composer, a file. With
+                // the folder already chosen (More options…), the name is what's next.
+                autoFocus={!prefill}
                 value={folder}
                 onChange={(e) => setFolder(e.target.value)}
                 // Settled when you leave the box rather than on every keystroke, so a
@@ -456,6 +460,7 @@ export function NewSessionModal(): React.JSX.Element | null {
           <div>
             <Label>SESSION NAME</Label>
             <input
+              autoFocus={!!prefill}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={namePlaceholder}

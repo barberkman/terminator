@@ -10,7 +10,7 @@ import {
   type WslDistro,
 } from '../../shared/types'
 import { groupKey } from '../../shared/wsl-path'
-import { buildGroups, type ProjectGroup } from '../../shared/sidebar'
+import { buildGroups, reorderInGroup, type ProjectGroup } from '../../shared/sidebar'
 import { type CustomTheme, setCustomThemes as publishThemes } from '../../shared/themes'
 import type { IconName } from '../icons'
 import * as editor from '../editor/registry'
@@ -100,6 +100,16 @@ export type ConfirmState =
        */
       kind: 'browserClear'
       what: Exclude<BrowserClearWhat, 'cache'>
+    }
+  | {
+      /**
+       * Closing an Editor tab that has unsaved edits. `sessionId`, not `id`: this is
+       * about a file, and the prompts with an `id` are the ones about a session.
+       */
+      kind: 'closeTab'
+      sessionId: string
+      path: string
+      name: string
     }
 
 /** The prompts about exactly one session — the only ones carrying an `id`. */
@@ -431,6 +441,7 @@ function keepBrowsersAlive(live: string[], panes: string[], sessions: Record<str
  */
 function retireConfirm(c: ConfirmState | null, id: string): ConfirmState | null {
   if (!c || c.kind === 'browserClear') return c
+  if (c.kind === 'closeTab') return c.sessionId === id ? null : c
   if (aboutOneSession(c)) return c.id === id ? null : c
   if (!c.ids.includes(id)) return c
   const ids = c.ids.filter((x) => x !== id)
@@ -549,6 +560,7 @@ export const useStore = create<StoreState>((set, get) => ({
     window.terminator.onSessionRemoved((id) => get().remove(id))
     window.terminator.onNavJump((id) => get().openSession(id))
     window.terminator.onUsageUpdated((u) => get().setUsage(u))
+    window.terminator.onSettingsUpdated((s) => get().setSettings(s))
     // Last, once the sessions are in: a script's `terminator new` lands in this
     // layout, so main holds its requests until the window says it's listening.
     listenForScripts()
@@ -855,10 +867,8 @@ export const useStore = create<StoreState>((set, get) => ({
       if (!a || !b || !canReorderOnto(a, b)) return {}
       // A session drags its branches along, so subtrees stay contiguous.
       const block = subtreeIds(st.order, st.sessions, draggedId)
-      const order = st.order.filter((x) => !block.includes(x))
-      const ti = order.indexOf(targetId)
-      if (ti < 0) return {}
-      order.splice(ti, 0, ...block)
+      const order = reorderInGroup(st.order, st.sessions, block, targetId)
+      if (order === st.order) return {}
       window.terminator.reorderSessions(order)
       return { order }
     })

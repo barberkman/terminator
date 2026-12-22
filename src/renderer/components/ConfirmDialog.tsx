@@ -1,6 +1,15 @@
 import { isProcessless } from '../../shared/types'
 import { C, dangerA } from '../theme'
 import { aboutOneSession, useStore } from '../state/store'
+import { useEditorStore } from '../editor/editorStore'
+import * as editor from '../editor/registry'
+
+/** What removing these sessions costs in unsaved Editor tabs, as a sentence — or nothing. */
+function unsavedNote(ids: string[]): string {
+  const sessions = useEditorStore.getState().sessions
+  const n = ids.reduce((sum, id) => sum + Object.values(sessions[id]?.tabs ?? {}).filter((t) => t.dirty).length, 0)
+  return n ? ` ${n === 1 ? 'One file has' : `${n} files have`} unsaved changes that will be lost.` : ''
+}
 
 interface DialogProps {
   title: string
@@ -154,6 +163,22 @@ export function ConfirmDialog(): React.JSX.Element | null {
     )
   }
 
+  if (confirm.kind === 'closeTab') {
+    return (
+      <Dialog
+        title="Close without saving?"
+        body={`“${confirm.name}” has unsaved changes. Closing the tab discards them.`}
+        confirmLabel="Discard changes"
+        cancelLabel="Cancel"
+        onConfirm={() => {
+          editor.closeTab(confirm.sessionId, confirm.path)
+          close()
+        }}
+        onCancel={close}
+      />
+    )
+  }
+
   // Everything that isn't about exactly one session is about a whole group, in
   // two steps. Asked through the predicate rather than by listing the two group
   // kinds, because that is what leaves the one-session prompts below narrowed:
@@ -215,6 +240,7 @@ export function ConfirmDialog(): React.JSX.Element | null {
               : running === n
                 ? `Stop all ${n} sessions in “${confirm.name}” and remove them from the list.`
                 : `Stop ${running} of the ${n} sessions in “${confirm.name}” and remove them all from the list.`) +
+          unsavedNote(confirm.ids) +
           (!w
             ? ''
             : one
@@ -244,7 +270,13 @@ export function ConfirmDialog(): React.JSX.Element | null {
         confirmLabel="Remove worktree"
         cancelLabel={removeAfter ? 'Keep worktree' : 'Cancel'}
         onConfirm={async () => {
-          await window.terminator.removeWorktree(id)
+          // A worktree git won't delete is reported, not left as a prompt that does
+          // nothing: the same toast, and the same carrying on, as removeGroup.
+          await window.terminator.removeWorktree(id).catch(() =>
+            useStore
+              .getState()
+              .pushToast({ tone: 'error', text: 'Worktree left behind', sub: worktreePath ?? name, icon: 'branch' }),
+          )
           if (removeAfter) void window.terminator.removeSession(id)
           close()
         }}
@@ -275,6 +307,7 @@ export function ConfirmDialog(): React.JSX.Element | null {
         (kind && isProcessless(kind)
           ? `Remove “${name}” from the list.`
           : `Stop “${name}” and remove it from the list.`) +
+        unsavedNote([id]) +
         (worktreePath ? " You'll be asked about its git worktree next." : '')
       }
       confirmLabel={confirm.kind === 'close' ? 'Close' : 'Remove'}

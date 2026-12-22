@@ -25,6 +25,14 @@ const STATUS_MESSAGE: Record<Exclude<TabStatus, 'ok'>, string> = {
   binary: "This looks like a binary file — it can't be edited here.",
   tooLarge: 'This file is too large to open (over 2 MB).',
   missing: 'This file no longer exists on disk.',
+  encoding: "This file isn't UTF-8 text — it can't be edited here.",
+}
+
+/** Close a tab from its ✕ or a middle-click. One with unsaved edits asks first. */
+function requestClose(sessionId: string, path: string): void {
+  const tab = useEditorStore.getState().sessions[sessionId]?.tabs[path]
+  if (tab?.dirty) useStore.getState().setConfirm({ kind: 'closeTab', sessionId, path, name: tab.name })
+  else editor.closeTab(sessionId, path)
 }
 
 /** The file tree's hide/show button: the same quiet square as a tab's ✕. */
@@ -78,7 +86,7 @@ function Tab({
       onAuxClick={(e) => {
         if (e.button !== 1) return
         e.preventDefault()
-        editor.closeTab(sessionId, path)
+        requestClose(sessionId, path)
       }}
       title={path}
       style={{
@@ -120,7 +128,7 @@ function Tab({
       <button
         onClick={(e) => {
           e.stopPropagation()
-          editor.closeTab(sessionId, path)
+          requestClose(sessionId, path)
         }}
         title="Close tab"
         style={{
@@ -239,6 +247,11 @@ function EditorArea({ sessionId, activePath }: { sessionId: string; activePath: 
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <PromptBanner file={activePath} />
       {tab.changedOnDisk && <ChangedBanner sessionId={sessionId} path={activePath} />}
+      {tab.saveError && (
+        <div style={{ padding: '7px 12px', background: dangerA(0.12), borderBottom: `1px solid ${C.border3}`, fontSize: 12, color: C.danger }}>
+          Couldn't save: {tab.saveError}
+        </div>
+      )}
       {tab.status === 'missing' && hasView && (
         <div style={{ padding: '7px 12px', background: dangerA(0.12), borderBottom: `1px solid ${C.border3}`, fontSize: 12, color: C.danger }}>
           Deleted on disk — save to recreate it.

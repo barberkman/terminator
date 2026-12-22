@@ -534,7 +534,10 @@ export function BrowserPaneBody({
             // Claude's Google sign-in is a popup. Without this, window.open returns
             // null and the button appears to do nothing; main pins the popup to the
             // same partition so the cookie it sets is the one this pane reads.
-            allowpopups={true}
+            //
+            // The string, not `true`: React drops a boolean given to an attribute it
+            // doesn't know, and Electron goes by whether the attribute is there.
+            allowpopups={'true' as unknown as boolean}
             style={{ flex: 1, minWidth: 0, background: C.bg }}
           />
         ) : (

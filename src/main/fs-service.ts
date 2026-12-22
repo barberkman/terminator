@@ -248,7 +248,15 @@ export async function readFile(root: string, path: string): Promise<FileReadResu
   const buf = await fsp.readFile(abs)
   // Binary sniff: a NUL byte in the first 8 KB means "don't try to edit this".
   if (buf.subarray(0, 8192).includes(0)) return { ok: false, reason: 'binary' }
-  return { ok: true, content: buf.toString('utf8') }
+  // Only UTF-8 is opened. A lenient decode would put U+FFFD wherever a Windows-1254
+  // or Latin-1 file has a letter outside ASCII, and the next save would write those
+  // back — over every such letter in the file, not just the lines that were edited.
+  // `ignoreBOM` keeps a byte-order mark in the text, so a save writes it back too.
+  try {
+    return { ok: true, content: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buf) }
+  } catch {
+    return { ok: false, reason: 'encoding' }
+  }
 }
 
 /**
@@ -308,9 +316,28 @@ export async function writeFile(root: string, path: string, content: string): Pr
   // Atomic temp+rename (same pattern as settings/persistence) so a crash mid-write
   // never leaves a truncated file. Content is written verbatim — callers preserve
   // the file's existing EOL/final-newline so saves don't churn git diffs.
-  const tmp = `${abs}.${process.pid}.tmp`
-  await fsp.writeFile(tmp, content, 'utf8')
-  await fsp.rename(tmp, abs)
+  //
+  // The rename replaces a file, so what the old one had that a new one wouldn't is
+  // carried across: a symlink is written through to the file it names rather than
+  // replaced by a copy, and the mode is kept, so a script stays executable.
+  let dest = abs
+  let mode: number | undefined
+  try {
+    dest = await fsp.realpath(abs)
+    mode = (await fsp.stat(dest)).mode
+  } catch {
+    // a new file: nothing to carry across
+  }
+  const tmp = `${dest}.${process.pid}.tmp`
+  try {
+    await fsp.writeFile(tmp, content, mode === undefined ? 'utf8' : { encoding: 'utf8', mode })
+    await fsp.rename(tmp, dest)
+  } catch (e) {
+    // A refused rename — the file open elsewhere, on Windows — must not leave the
+    // temp file lying in the project.
+    await fsp.rm(tmp, { force: true }).catch(() => {})
+    throw e
+  }
 }
 
 // ---- self-write suppression ------------------------------------------------
@@ -506,11 +533,13 @@ function pruneDir(sw: SessionWatch, absDir: string): void {
 export function watchPath(sessionId: string, root: string, path: string): void {
   const abs = safe(root, path)
   if (!abs) return
-  let isDir: boolean
+  // A path that isn't there is watched as a file, through its folder: that is how a
+  // PDF being rebuilt, or a file deleted and written again, is heard coming back.
+  let isDir = false
   try {
     isDir = statSync(abs).isDirectory()
   } catch {
-    return
+    // not there yet
   }
   let sw = watches.get(sessionId)
   if (!sw) {

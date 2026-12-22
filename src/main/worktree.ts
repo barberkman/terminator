@@ -119,7 +119,7 @@ export async function openProjectEditor(id: string, which?: FolderChoice): Promi
 }
 
 /**
- * `git worktree add <root>/<branch> -b <branch>` from a repo. Returns the new path.
+ * `git worktree add <root>/<project>/<branch> -b <branch>` from a repo. Returns the new path.
  *
  * A WSL project's worktree is made by the distro's own git, under the Linux
  * `wsl.worktreesRoot`: Windows git would write Windows paths into the worktree's
@@ -132,12 +132,16 @@ export async function addWorktree(
   branch: string,
   runtime?: SessionRuntime,
 ): Promise<string> {
-  const safe = branch.replace(/[^A-Za-z0-9._-]+/g, '-')
+  // One folder per project under the root, and the branch inside it: two projects
+  // each with a `work` branch — what a blank branch box makes — are two worktrees.
+  const folder = (name: string): string => name.replace(/[^A-Za-z0-9._-]+/g, '-')
+  const safe = folder(branch)
+  const project = folder(repoPath.split(/[\\/]/).filter(Boolean).pop() ?? '') || 'project'
   if (runtime && isWsl({ runtime })) {
     const p = await readyProbe(runtime.distro)
     const root = expandLinuxHome(p, loadSettings().wsl.worktreesRoot.trim() || '~/terminator-worktrees')
     if (!root.startsWith('/')) throw new Error(`the WSL worktrees root must be a Linux path, not ${root}`)
-    const path = posixNormalize(`${root}/${safe}`)
+    const path = posixNormalize(`${root}/${project}/${safe}`)
     const m = /(\d+)\.(\d+)/.exec(p.gitVersion)
     const relative = !!m && (Number(m[1]) > 2 || (Number(m[1]) === 2 && Number(m[2]) >= 48))
     await wslCheck(
@@ -150,7 +154,7 @@ export async function addWorktree(
   }
   const repo = expandHome(repoPath) || repoPath
   const root = expandHome(loadSettings().worktreesRoot) || loadSettings().worktreesRoot
-  const path = join(root, safe)
+  const path = join(root, project, safe)
   await pExecFile('git', ['-C', repo, 'worktree', 'add', path, '-b', branch], { windowsHide: true })
   return path
 }

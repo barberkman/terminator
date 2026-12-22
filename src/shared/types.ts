@@ -738,7 +738,7 @@ export interface DirEntry {
 /** Result of reading a file: either its text, or why it can't be shown. */
 export type FileReadResult =
   | { ok: true; content: string }
-  | { ok: false; reason: 'binary' | 'tooLarge' | 'missing' }
+  | { ok: false; reason: 'binary' | 'tooLarge' | 'missing' | 'encoding' }
 
 /**
  * Result of reading a file's raw bytes — what a PDF pane renders from. No binary
@@ -854,6 +854,8 @@ export interface TerminatorApi {
   fsWatch(sessionId: string, path: string): void
   fsUnwatch(sessionId: string, path: string): void
   onFsChanged(cb: (c: FsChange) => void): () => void
+  /** How many Editor tabs have unsaved edits — what quitting asks about first. */
+  setDirtyTabs(count: number): void
 
   // Claude's Ctrl+G, when Settings sends it to an Editor pane rather than to a
   // program. The session is blocked for the whole round trip, so `promptEditDone`
@@ -887,6 +889,8 @@ export interface TerminatorApi {
   pickFile(opts?: string | PickFileOptions): Promise<string | null>
   getSettings(): Promise<Settings>
   updateSettings(patch: Partial<Settings>): Promise<Settings>
+  /** Settings main changed on its own — a project it added to the recents. */
+  onSettingsUpdated(cb: (s: Settings) => void): () => void
   getGlobalShortcutStatus(): Promise<{ accelerator: string; registered: boolean }>
 
   // the user's own themes (themes.json)

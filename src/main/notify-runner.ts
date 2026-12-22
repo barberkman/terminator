@@ -45,10 +45,13 @@ export function runNotifyCommand(e: NotificationEvent): void {
   const cwd = isWsl(e) ? linuxToHost(e.runtime.distro, e.cwd) : expandHome(e.cwd) || undefined
 
   try {
-    const child = spawn(settings.defaultShell, shellRunArgs(settings.defaultShell, command), {
+    // cmd.exe's command line comes whole, and has to be passed on untouched.
+    const run = shellRunArgs(settings.defaultShell, command)
+    const child = spawn(settings.defaultShell, typeof run === 'string' ? [run] : run, {
       cwd,
       env,
       stdio: ['pipe', 'ignore', 'pipe'],
+      windowsVerbatimArguments: typeof run === 'string',
     })
     child.stdin.end(JSON.stringify(e))
     let err = ''

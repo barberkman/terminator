@@ -66,14 +66,33 @@ export function findCommand(name: string): string | undefined {
   return undefined
 }
 
-/** cmd.exe / PowerShell / POSIX shell argv to run a command string. */
-export function shellRunArgs(shell: string, command: string, interactive = false): string[] {
+function isPowerShell(shell: string): boolean {
   const base = shell.toLowerCase()
+  return base.includes('powershell') || base.includes('pwsh')
+}
+
+/** A POSIX shell by its file name: sh, bash, zsh and kin — Git Bash's `bash.exe` on Windows too. */
+function isPosixShell(shell: string): boolean {
+  return /(^|[\\/])(ba|z|da|k|fi)?sh(\.exe)?$/i.test(shell)
+}
+
+/**
+ * cmd.exe / PowerShell / POSIX shell arguments to run a command string.
+ *
+ * An argv everywhere but cmd.exe, which gets its command line whole, as one string.
+ * cmd has its own quoting, and an argv is turned into a command line by rules that
+ * aren't cmd's: a `"` inside an argument comes out as `\"`, which cmd passes on as it
+ * is, and the path it was quoting arrives in pieces. So for cmd the line is written
+ * here — `/s /c "…"`, where cmd drops the outer pair and reads the rest untouched —
+ * and whoever starts the process hands it over as it stands (node-pty takes a
+ * string as exactly that; child_process needs `windowsVerbatimArguments`).
+ */
+export function shellRunArgs(shell: string, command: string, interactive = false): string[] | string {
   if (process.platform === 'win32') {
-    if (base.includes('powershell') || base.includes('pwsh')) {
-      return ['-NoLogo', '-Command', command]
-    }
-    return ['/d', '/s', '/c', command]
+    if (isPowerShell(shell)) return ['-NoLogo', '-Command', command]
+    if (!isPosixShell(shell)) return `/d /s /c "${command}"`
+    // Git Bash takes a command the way a shell does anywhere.
+    return [interactive ? '-ic' : '-lc', command]
   }
   // Interactive (-i) sources ~/.bashrc / ~/.zshrc, so the user's aliases and
   // functions (e.g. a `claude-readonly` alias) resolve. Login (-l) only sources
@@ -93,14 +112,14 @@ export function shquote(s: string): string {
  * Quote a value for the given shell. On Windows + PowerShell, single-quoted
  * strings are literal (no `$`/backtick expansion) and an embedded quote is escaped
  * by doubling it (`''`) — so a path like C:\Users\me\x.json is passed verbatim.
- * Everywhere else (POSIX shells, and the cmd.exe fallback) we use shquote.
+ * cmd.exe knows only double quotes: a single-quoted path reaches the program with
+ * its quotes still on. (A `"` inside the value has no spelling there, and a path
+ * can't hold one.) POSIX shells, Git Bash among them, get shquote.
  */
 export function quoteFor(shell: string, s: string): string {
   if (process.platform === 'win32') {
-    const base = shell.toLowerCase()
-    if (base.includes('powershell') || base.includes('pwsh')) {
-      return `'${s.replace(/'/g, `''`)}'`
-    }
+    if (isPowerShell(shell)) return `'${s.replace(/'/g, `''`)}'`
+    if (!isPosixShell(shell)) return /^[A-Za-z0-9_\\/.:=,@+-]+$/.test(s) ? s : `"${s}"`
   }
   return shquote(s)
 }

@@ -47,6 +47,7 @@ import { applyScripting } from './control-server'
 import { bridgeReply, rendererIsReady } from './scripting'
 import { addToPath, scriptingInfo } from './cli-install'
 import { userTyped } from './interrupts'
+import { setDirtyTabs } from './unsaved'
 
 /** Registers every ipcMain handler. The single IPC registry for the main process. */
 export function registerIpc(getWin: () => BrowserWindow): void {
@@ -80,7 +81,13 @@ export function registerIpc(getWin: () => BrowserWindow): void {
     const inKnownWorktree = state
       .listSessions()
       .some((x) => !!x.worktreePath && x.worktreePath === session.projectPath)
-    if (!input.task && !inKnownWorktree) rememberProject(input.projectPath, input.projectName, input.runtime)
+    if (!input.task && !inKnownWorktree) {
+      rememberProject(input.projectPath, input.projectName, input.runtime)
+      // The window keeps its own copy of the settings, and writes the recents back
+      // whole when you remove one — so it has to hear about the one just added.
+      const win = getWin()
+      if (win && !win.isDestroyed()) win.webContents.send(Channels.settingsUpdated, loadSettings())
+    }
     // Create the worktree before returning so the PTY launches in it (any kind).
     if (input.worktree) {
       try {
@@ -376,6 +383,7 @@ export function registerIpc(getWin: () => BrowserWindow): void {
     const root = editorRoot(sessionId)
     if (root) fsService.unwatchPath(sessionId, root, path)
   })
+  ipcMain.on(Channels.editorDirty, (_e, count: unknown) => setDirtyTabs(count))
 
   // ---- Claude's Ctrl+G, opened in an Editor pane ----
   // Fire-and-forget on purpose: 'done' has to get through from teardown paths that

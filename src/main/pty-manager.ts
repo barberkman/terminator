@@ -9,7 +9,8 @@ import { originalEnv, terminalLang, withoutTerminalIdentity } from './shell-env'
 interface PtyCreateOpts {
   id: string
   file?: string
-  args?: string[]
+  /** An argv, or — Windows only — a command line to hand over as it stands (see `shellRunArgs`). */
+  args?: string[] | string
   cwd?: string
   env?: Record<string, string>
   /** A folder to put at the front of PATH, ahead of everything the app inherited. */
